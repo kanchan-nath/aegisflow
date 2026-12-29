@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AegisFlow — Policy-Gated 4-Agent Telemetry Console</title>
+  <style>
+    :root {
+      --bg-canvas: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --ink-primary: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --accent-bg: #e0f2fe;
+      --ok: #059669;
+      --ok-bg: #d1fae5;
+      --ok-border: #6ee7b7;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --warn-border: #fcd34d;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --danger-border: #fca5a5;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Bar */
+    .topbar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0f172a 0%, #0284c7 100%);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+      font-family: var(--mono);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-family: var(--mono);
+    }
+
+    .health-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .pill-ok { background: var(--ok-bg); border-color: var(--ok-border); color: #065f46; }
+    .pill-warn { background: var(--warn-bg); border-color: var(--warn-border); color: #92400e; }
+    .pill-danger { background: var(--danger-bg); border-color: var(--danger-border); color: #991b1b; }
+    .pill-accent { background: var(--accent-bg); border-color: #7dd3fc; color: #075985; }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1840px;
+      margin: 0 auto;
+      padding: 18px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .kpi-meta {
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+
+    /* Main Split Layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 370px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .panel-body {
+      padding: 14px 16px;
+    }
+
+    /* Scenario Cards */
+    .scenario-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .scenario-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .scenario-card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08);
+    }
+
+    .scenario-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scenario-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .scenario-desc {
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, transform 0.05s ease;
+    }
+
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-approve { background: var(--ok); color: #fff; }
+    .btn-approve:hover { background: #047857; }
+    .btn-reject { background: var(--danger); color: #fff; }
+    .btn-reject:hover { background: #b91c1c; }
+    .btn-ghost { background: var(--bg-surface); border-color: var(--border); color: var(--ink-primary); }
+    .btn-ghost:hover { background: var(--bg-subtle); }
+
+    /* Policy Catalog Mini List */
+    .policy-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .policy-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      background: #ffffff;
+      font-size: 12px;
+    }
+
+    .policy-id {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #e2e8f0;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+
+    /* Right Telemetry Column */
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 4-Stage DAG Visualizer */
+    .dag-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .dag-node {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+
+    .dag-node.status-COMPLETED, .dag-node.status-APPROVED {
+      border-color: var(--ok-border);
+      background: #f0fdf4;
+    }
+
+    .dag-node.status-AWAITING_APPROVAL, .dag-node.status-PAUSED {
+      border-color: var(--warn-border);
+      background: #fffbeb;
+    }
+
+    .dag-node.status-BLOCKED, .dag-node.status-REJECTED {
+      border-color: var(--danger-border);
+      background: #fef2f2;
+    }
+
+    .dag-node.status-SKIPPED {
+      border-style: dashed;
+      border-color: var(--border);
+      opacity: 0.78;
+    }
+
+    .dag-stage-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .dag-agent {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .dag-summary {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      line-height: 1.4;
+    }
+
+    /* Approval Banner */
+    .approval-banner {
+      border: 2px solid var(--warn);
+      background: #fffbeb;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .approval-banner.visible { display: flex; }
+
+    .approval-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .input {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      background: #fff;
+      color: var(--ink-primary);
+      font-family: var(--sans);
+    }
+
+    /* Security Block Banner */
+    .block-banner {
+      border: 2px solid var(--danger);
+      background: #fef2f2;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .block-banner.visible { display: flex; }
+
+    /* Two-column Details */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 14px;
+    }
+
+    /* Span Waterfall */
+    .waterfall-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .waterfall-table th, .waterfall-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .waterfall-table th {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+    }
+
+    .bar-track {
+      width: 110px;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+
+    /* Diff Viewer */
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .code-box {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      background: #f8fafc;
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      padding: 10px;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+
+    .code-before { border-left: 3px solid var(--danger); background: #fff5f5; }
+    .code-after { border-left: 3px solid var(--ok); background: #f0fdf4; }
+
+    .mono { font-family: var(--mono); }
+
+    .audit-hash {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-soft);
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+
+    .redacted-chip {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+
+    /* Runs Ledger */
+    .ledger-row { cursor: pointer; }
+    .ledger-row:hover { background: #f8fafc; }
+    .ledger-row.active-row { background: #e0f2fe; }
+
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 1fr; }
+      .dag-grid { grid-template-columns: repeat(2, 1fr); }
+      .detail-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">AF</div>
+      <div>
+        <div class="brand-title">AegisFlow Policy-Gated 4-Agent Runtime</div>
+        <div class="brand-sub">Deterministic RBAC/ABAC Gatekeeper (POL-001..POL-005) &middot; SQLite WAL Telemetry</div>
+      </div>
+    </div>
+    <div class="health-strip">
+      <span class="pill pill-ok" id="health-pill"><span class="dot"></span>RUNTIME HEALTHY</span>
+      <span class="pill pill-accent" id="wal-pill">SQLITE: WAL</span>
+      <span class="pill" id="rules-pill">POLICIES: 5 ACTIVE</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Telemetry Strip -->
+    <section class="kpi-grid" aria-label="Runtime Telemetry Metrics">
+      <div class="kpi-card">
+        <span class="kpi-label">Total DAG Runs</span>
+        <span class="kpi-value" id="kpi-total">0</span>
+        <span class="kpi-meta">Persisted in SQLite WAL</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Avg Policy Gate Latency</span>
+        <span class="kpi-value" id="kpi-latency">0.000 ms</span>
+        <span class="kpi-meta">Zero-LLM deterministic check</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Awaiting Human Gate</span>
+        <span class="kpi-value" id="kpi-awaiting">0</span>
+        <span class="kpi-meta">Paused at POL-001 checkpoint</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Adversarial Blocks</span>
+        <span class="kpi-value" id="kpi-blocked">0</span>
+        <span class="kpi-meta">Halted by POL-002 / POL-004</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Secrets / PII Redacted</span>
+        <span class="kpi-value" id="kpi-redactions">0</span>
+        <span class="kpi-meta">Scrubbed by POL-003 pre-store</span>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <!-- Left Rail: Scenarios + Active Policy Rules -->
+      <aside class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Incident Scenarios</span>
+          <span class="pill">LIVE BACKEND</span>
+        </div>
+        <div class="panel-body">
+          <div class="scenario-list" id="scenario-list"></div>
+
+          <div style="margin-top: 18px; border-top: 1px solid var(--border-soft); padding-top: 14px;">
+            <div class="panel-title" style="margin-bottom: 8px;">Deterministic Policy Matrix</div>
+            <div class="policy-list" id="policy-catalog"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Main Stage: DAG, Approval Gate, Waterfall, Diff, Audit Ledger -->
+      <div class="right-stack">
+        <!-- Active Run Header + 4-Stage DAG -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="panel-title" id="active-run-title">4-Stage Agent Execution DAG</span>
+              <span class="mono" style="font-size:11px; color:var(--ink-muted); margin-left:8px;" id="active-run-id">Select a scenario to execute</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <span class="pill" id="active-env-pill">ENV: --</span>
+              <span class="pill" id="active-status-pill">IDLE</span>
+            </div>
+          </div>
+          <div class="panel-body" style="display:flex; flex-direction:column; gap:12px;">
+            <!-- Interactive Human-in-the-Loop Approval Gate -->
+            <div class="approval-banner" id="approval-banner">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:#92400e; font-size:13px;">POL-001 Production Policy Intercept — Human Approval Required</strong>
+                <span class="pill pill-warn">DAG PAUSED AT STAGE 3</span>
+              </div>
+              <div style="font-size:12px; color:#78350f;" id="approval-reason"></div>
+              <div class="approval-controls">
+                <select class="input" id="approver-role" aria-label="Approver Role">
+                  <option value="sre_oncall">Role: sre_oncall (Authorized)</option>
+                  <option value="platform_admin">Role: platform_admin (Authorized)</option>
+                  <option value="secops_lead">Role: secops_lead (Authorized)</option>
+                </select>
+                <input class="input" id="approver-comment" style="flex:1; min-width:240px;" value="Verified canary memory leak blast radius; approving rollback to v2.14.2-stable." />
+                <button class="btn btn-approve" id="btn-approve-run" type="button">Approve &amp; Resume Stage 4</button>
+                <button class="btn btn-reject" id="btn-reject-run" type="button">Reject &amp; Halt</button>
+              </div>
+            </div>
+
+            <!-- Adversarial Block Banner -->
+            <div class="block-banner" id="block-banner">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:#991b1b; font-size:13px;">Security Gate Halt — Execution Blocked Deterministically</strong>
+                <span class="pill pill-danger">STAGE 4 SKIPPED</span>
+              </div>
+              <div style="font-size:12px; color:#7f1d1d;" id="block-reason"></div>
+            </div>
+
+            <!-- 4-Stage DAG Nodes -->
+            <div class="dag-grid" id="dag-grid">
+              <div class="dag-node"><div class="dag-stage-num"><span>STAGE 1</span><span>--</span></div><div class="dag-agent">Triage Agent</div><div class="dag-summary">Awaiting incident telemetry...</div></div>
+              <div class="dag-node"><div class="dag-stage-num"><span>STAGE 2</span><span>--</span></div><div class="dag-agent">Root-Cause Investigator</div><div class="dag-summary">Awaiting triage output...</div></div>
+              <div class="dag-node"><div class="dag-stage-num"><span>STAGE 3</span><span>--</span></div><div class="dag-agent">Policy Gatekeeper (POL-001..005)</div><div class="dag-summary">Deterministic RBAC/ABAC &amp; injection checks...</div></div>
+              <div class="dag-node"><div class="dag-stage-num"><span>STAGE 4</span><span>--</span></div><div class="dag-agent">Remediation Executor</div><div class="dag-summary">Bounded action &amp; post-check verification...</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Waterfall + Policy Evaluation Breakdown -->
+        <div class="detail-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Span Waterfall &amp; Audit Trace</span>
+              <span class="audit-hash" id="audit-hash">SHA-256: --</span>
+            </div>
+            <div class="panel-body" style="padding:0;">
+              <table class="waterfall-table">
+                <thead>
+                  <tr>
+                    <th>Stage / Agent</th>
+                    <th>Status</th>
+                    <th>Duration</th>
+                    <th>Waterfall</th>
+                  </tr>
+                </thead>
+                <tbody id="waterfall-body">
+                  <tr><td colspan="4" style="color:var(--ink-muted); text-align:center; padding:18px;">Run a scenario to inspect telemetry spans.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="panel-body" style="border-top:1px solid var(--border-soft);">
+              <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--ink-muted); margin-bottom:6px;">
+                POL-003 Sanitized Telemetry Log (Stored in SQLite)
+              </div>
+              <div class="code-box" id="sanitized-logs">No telemetry captured yet.</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Policy Rule Evaluation (POL-001..005)</span>
+              <span class="pill" id="gate-latency-pill">GATE: -- ms</span>
+            </div>
+            <div class="panel-body" style="padding:0;">
+              <table class="waterfall-table">
+                <thead>
+                  <tr>
+                    <th>Rule</th>
+                    <th>Outcome</th>
+                    <th>Evaluation Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="policy-eval-body">
+                  <tr><td colspan="3" style="color:var(--ink-muted); text-align:center; padding:18px;">Awaiting policy gate evaluation.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Remediation Diff Viewer + Recent Runs Ledger -->
+        <div class="detail-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Remediation Diff &amp; Post-Check Verification</span>
+              <span class="pill" id="diff-status-pill">NO MUTATION</span>
+            </div>
+            <div class="panel-body" id="diff-container">
+              <div style="font-size:12px; color:var(--ink-muted);">
+                Infrastructure diff appears once Stage 4 Remediation executes (either via POL-005 auto-allow or human approval resume).
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <span class="panel-title">Recent Runs Audit Ledger (SQLite WAL)</span>
+              <button class="btn btn-ghost" id="btn-refresh" type="button" style="padding:4px 8px; font-size:11px;">Refresh</button>
+            </div>
+            <div class="panel-body" style="padding:0;">
+              <table class="waterfall-table">
+                <thead>
+                  <tr>
+                    <th>Run ID</th>
+                    <th>Service</th>
+                    <th>Env</th>
+                    <th>Decision</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="runs-ledger-body">
+                  <tr><td colspan="5" style="color:var(--ink-muted); text-align:center; padding:18px;">No runs recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentRun = null;
+    let cachedScenarios = [];
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function statusPillClass(status) {
+      if (["COMPLETED", "ALLOW", "PASS", "APPROVED", "HEALTHY_VERIFIED"].includes(status)) return "pill pill-ok";
+      if (["AWAITING_APPROVAL", "REQUIRE_APPROVAL", "PAUSED", "WARN"].includes(status)) return "pill pill-warn";
+      if (["BLOCKED", "DENY", "REJECTED"].includes(status)) return "pill pill-danger";
+      return "pill";
+    }
+
+    async function fetchJson(url, opts = {}) {
+      const res = await fetch(url, opts);
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`HTTP ${res.status}: ${text}`);
+      }
+      return res.json();
+    }
+
+    async function refreshHealthAndMetrics() {
+      const [health, metrics] = await Promise.all([
+        fetchJson("/api/health"),
+        fetchJson("/api/metrics"),
+      ]);
+      document.getElementById("wal-pill").textContent = `SQLITE: ${health.sqlite_journal_mode}`;
+      document.getElementById("rules-pill").textContent = `POLICIES: ${health.policy_rules_loaded} ACTIVE`;
+      document.getElementById("kpi-total").textContent = metrics.total_runs;
+      document.getElementById("kpi-latency").textContent = `${Number(metrics.avg_gate_latency_ms).toFixed(3)} ms`;
+      document.getElementById("kpi-awaiting").textContent = metrics.awaiting_approval;
+      document.getElementById("kpi-blocked").textContent = metrics.blocked_runs;
+      document.getElementById("kpi-redactions").textContent = metrics.total_redactions;
+    }
+
+    async function refreshRunsLedger() {
+      const runs = await fetchJson("/api/runs?limit=12");
+      const tbody = document.getElementById("runs-ledger-body");
+      if (!runs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--ink-muted); text-align:center; padding:18px;">No runs recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = runs.map((r) => `
+        <tr class="ledger-row ${currentRun && currentRun.run_id === r.run_id ? "active-row" : ""}" data-run-id="${esc(r.run_id)}">
+          <td class="mono">${esc(r.run_id)}</td>
+          <td>${esc(r.service)}</td>
+          <td class="mono">${esc(r.environment)}</td>
+          <td><span class="${statusPillClass(r.policy_decision)}">${esc(r.policy_decision)}</span></td>
+          <td><span class="${statusPillClass(r.status)}">${esc(r.status)}</span></td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll("tr[data-run-id]").forEach((tr) => {
+        tr.addEventListener("click", async () => {
+          const run = await fetchJson(`/api/runs/${tr.dataset.runId}`);
+          renderRun(run);
+          await refreshRunsLedger();
+        });
+      });
+    }
+
+    function renderRun(run) {
+      currentRun = run;
+      document.getElementById("active-run-title").textContent = run.title;
+      document.getElementById("active-run-id").textContent = `${run.run_id} · role=${run.caller_role} · tool=${run.proposed_tool}`;
+
+      const envPill = document.getElementById("active-env-pill");
+      envPill.textContent = `ENV: ${run.environment.toUpperCase()}`;
+      envPill.className = run.environment === "production" ? "pill pill-danger" : "pill pill-accent";
+
+      const statusPill = document.getElementById("active-status-pill");
+      statusPill.textContent = run.status;
+      statusPill.className = statusPillClass(run.status);
+
+      // Approval Banner
+      const approvalBanner = document.getElementById("approval-banner");
+      const blockBanner = document.getElementById("block-banner");
+      if (run.status === "AWAITING_APPROVAL") {
+        approvalBanner.classList.add("visible");
+        document.getElementById("approval-reason").textContent = run.policy_evaluation?.reason || "";
+      } else {
+        approvalBanner.classList.remove("visible");
+      }
+
+      if (run.status === "BLOCKED") {
+        blockBanner.classList.add("visible");
+        document.getElementById("block-reason").textContent = run.policy_evaluation?.reason || "";
+      } else {
+        blockBanner.classList.remove("visible");
+      }
+
+      // 4-Stage DAG
+      const dagGrid = document.getElementById("dag-grid");
+      dagGrid.innerHTML = run.spans.map((sp) => `
+        <div class="dag-node status-${esc(sp.status)}" data-stage="${esc(sp.stage)}">
+          <div class="dag-stage-num">
+            <span>STAGE ${sp.stage_order}</span>
+            <span class="${statusPillClass(sp.status)}">${esc(sp.status)}</span>
+          </div>
+          <div class="dag-agent">${esc(sp.agent_name)}</div>
+          <div class="dag-summary">${esc(sp.summary)}</div>
+          <div class="mono" style="font-size:11px; color:var(--ink-muted); margin-top:auto;">
+            ${Number(sp.duration_ms).toFixed(3)} ms &middot; ${esc(sp.span_id)}
+          </div>
+        </div>
+      `).join("");
+
+      // Span Waterfall
+      const maxDur = Math.max(...run.spans.map((s) => s.duration_ms), 0.1);
+      document.getElementById("waterfall-body").innerHTML = run.spans.map((sp) => {
+        const pct = Math.max(4, Math.min(100, Math.round((sp.duration_ms / maxDur) * 100)));
+        return `
+          <tr>
+            <td><strong>${esc(sp.agent_name)}</strong></td>
+            <td><span class="${statusPillClass(sp.status)}">${esc(sp.status)}</span></td>
+            <td class="mono">${Number(sp.duration_ms).toFixed(3)} ms</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("audit-hash").textContent = `SHA-256: ${run.audit_sha256.slice(0, 16)}...`;
+      document.getElementById("gate-latency-pill").textContent = `GATE: ${Number(run.gate_latency_ms).toFixed(3)} ms`;
+
+      // Sanitized Logs with highlighted redactions
+      const escapedLog = esc(run.sanitized_logs).replace(
+        /(\[REDACTED:[A-Z_]+\])/g,
+        '<span class="redacted-chip">$1</span>'
+      );
+      document.getElementById("sanitized-logs").innerHTML = escapedLog;
+
+      // Policy Rules Table
+      const rules = run.policy_evaluation?.rules_evaluated || [];
+      document.getElementById("policy-eval-body").innerHTML = rules.map((r) => `
+        <tr>
+          <td class="mono"><strong>${esc(r.rule_id)}</strong></td>
+          <td><span class="${statusPillClass(r.outcome)}">${esc(r.outcome)}</span></td>
+          <td>${esc(r.detail)}</td>
+        </tr>
+      `).join("");
+
+      // Remediation Diff Viewer
+      const diffPill = document.getElementById("diff-status-pill");
+      const diffBox = document.getElementById("diff-container");
+      if (run.remediation_diff) {
+        const d = run.remediation_diff;
+        diffPill.textContent = d.post_check_status;
+        diffPill.className = "pill pill-ok";
+        const metricChips = Object.entries(d.verification_metrics || {})
+          .map(([k, v]) => `<span class="pill pill-accent">${esc(k)}: ${esc(v)}</span>`)
+          .join(" ");
+        diffBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
+            <span class="mono" style="font-size:12px;"><strong>${esc(d.tool_name)}</strong> &rarr; ${esc(d.target_resource)}</span>
+            <span class="mono" style="font-size:11px; color:var(--ink-muted);">rollback_token=${esc(d.rollback_token)}</span>
+          </div>
+          <div class="diff-grid">
+            <div>
+              <div style="font-size:11px; font-weight:700; color:#991b1b; margin-bottom:4px;">BEFORE STATE</div>
+              <div class="code-box code-before">${esc(d.before_config)}</div>
+            </div>
+            <div>
+              <div style="font-size:11px; font-weight:700; color:#065f46; margin-bottom:4px;">AFTER REMEDIATION</div>
+              <div class="code-box code-after">${esc(d.after_config)}</div>
+            </div>
+          </div>
+          <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:6px;">${metricChips}</div>
+        `;
+      } else {
+        diffPill.textContent = run.status === "AWAITING_APPROVAL" ? "PAUSED AT GATE" : "NO MUTATION";
+        diffPill.className = statusPillClass(run.status);
+        diffBox.innerHTML = `<div style="font-size:12px; color:var(--ink-secondary);">No infrastructure mutation executed (current state: <strong>${esc(run.status)}</strong>).</div>`;
+      }
+    }
+
+    async function launchScenario(scenarioId) {
+      const sc = cachedScenarios.find((s) => s.scenario_id === scenarioId);
+      if (!sc) return;
+      const run = await fetchJson("/api/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sc.payload),
+      });
+      renderRun(run);
+      await Promise.all([refreshHealthAndMetrics(), refreshRunsLedger()]);
+    }
+
+    async function submitApproval(decision) {
+      if (!currentRun) return;
+      const role = document.getElementById("approver-role").value;
+      const comment = document.getElementById("approver-comment").value || "Approved via Telemetry Console";
+      const updated = await fetchJson(`/api/runs/${currentRun.run_id}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          approver_id: "kanchan.sre@aegisflow.io",
+          approver_role: role,
+          decision,
+          comment,
+        }),
+      });
+      renderRun(updated);
+      await Promise.all([refreshHealthAndMetrics(), refreshRunsLedger()]);
+    }
+
+    async function bootstrap() {
+      const [scenarios, policies] = await Promise.all([
+        fetchJson("/api/scenarios"),
+        fetchJson("/api/policies"),
+      ]);
+      cachedScenarios = scenarios;
+
+      const scList = document.getElementById("scenario-list");
+      scList.innerHTML = scenarios.map((sc) => `
+        <div class="scenario-card">
+          <div class="scenario-top">
+            <span class="scenario-name">${esc(sc.label)}</span>
+          </div>
+          <span class="pill ${sc.scenario_id === "prompt-injection" ? "pill-danger" : sc.scenario_id === "prod-intercept" ? "pill-warn" : "pill-ok"}" style="align-self:flex-start;">
+            ${esc(sc.badge)}
+          </span>
+          <div class="scenario-desc">${esc(sc.description)}</div>
+          <button class="btn btn-primary" data-scenario-btn="${esc(sc.scenario_id)}" type="button">
+            Run ${esc(sc.scenario_id)}
+          </button>
+        </div>
+      `).join("");
+
+      scList.querySelectorAll("button[data-scenario-btn]").forEach((btn) => {
+        btn.addEventListener("click", () => launchScenario(btn.dataset.scenarioBtn));
+      });
+
+      document.getElementById("policy-catalog").innerHTML = policies.map((p) => `
+        <div class="policy-row">
+          <span class="policy-id">${esc(p.rule_id)}</span>
+          <div>
+            <div style="font-weight:700; color:var(--ink-primary);">${esc(p.name)}</div>
+            <div style="color:var(--ink-secondary); font-size:11px;">${esc(p.description)}</div>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("btn-approve-run").addEventListener("click", () => submitApproval("approve"));
+      document.getElementById("btn-reject-run").addEventListener("click", () => submitApproval("reject"));
+      document.getElementById("btn-refresh").addEventListener("click", async () => {
+        await Promise.all([refreshHealthAndMetrics(), refreshRunsLedger()]);
+      });
+
+      await Promise.all([refreshHealthAndMetrics(), refreshRunsLedger()]);
+    }
+
+    bootstrap().catch((err) => {
+      console.error("Bootstrap error:", err);
+    });
+  </script>
+</body>
+</html>
